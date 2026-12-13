@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreGui = game:GetService("CoreGui")
 
 local lp = Players.LocalPlayer
@@ -100,7 +101,7 @@ end
 sortByLevel(NORMAL_MOBS)
 sortByLevel(BOSSES)
 
-local CFG = {Speed = 250, Radius = 5.5, Height = 4.5, Spin = 3.0, FlightY = 65, WaterY = 0}
+local CFG = {Speed = 250, Radius = 5.5, Height = 4.5, Spin = 3.0, FlightY = 65, WaterY = 0, BusoCooldown = 0.8}
 
 for _, container in ipairs({guiParent, lp:FindFirstChildOfClass("PlayerGui"), CoreGui}) do
 	if typeof(container) == "Instance" then
@@ -177,8 +178,8 @@ circleStroke.Thickness = 1
 circleStroke.Parent = toggleCircle
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(400, 232)
-frame.Position = UDim2.new(0.5, -200, 0.5, -116)
+frame.Size = UDim2.fromOffset(400, 266)
+frame.Position = UDim2.new(0.5, -200, 0.5, -133)
 frame.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
 frame.BorderSizePixel = 0
 frame.Parent = sg
@@ -195,7 +196,7 @@ title.Font = Enum.Font.GothamBold
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = frame
 
-local stateMob, stateBoss, stateIsland, stateWater = false, false, false, false
+local stateMob, stateBoss, stateIsland, stateWater, stateBuso = false, false, false, false, false
 local selMob, selBoss, selIsland = NORMAL_MOBS[1], BOSSES[1], ISLANDS[1]
 local targetEntity, openKind, statusText = nil, nil, "READY"
 
@@ -209,7 +210,7 @@ waterFloor.Parent = workspace
 
 local statusLbl = Instance.new("TextLabel")
 statusLbl.Size = UDim2.new(1, -20, 0, 24)
-statusLbl.Position = UDim2.fromOffset(10, 200)
+statusLbl.Position = UDim2.fromOffset(10, 234)
 statusLbl.BackgroundColor3 = Color3.fromRGB(28, 35, 48)
 statusLbl.Text = ""
 statusLbl.TextColor3 = Color3.fromRGB(148, 163, 184)
@@ -393,6 +394,7 @@ local islRow = makeRow(100, "Sea 1 Island")
 islBtn = addSelectorControls(islRow, selIsland.name, "ISLAND")
 
 local waterRow = makeRow(134, "Walk On Water")
+local busoRow = makeRow(168, "Auto Buso")
 local refreshMob, refreshBoss, refreshIsl
 
 refreshMob = makePill(mobRow, function() return stateMob end, function(v)
@@ -433,6 +435,50 @@ end)
 makePill(waterRow, function() return stateWater end, function(v)
 	stateWater = v
 	waterFloor.CanCollide = v
+end)
+
+local lastBusoTime = 0
+local function isBusoActive(char)
+	if not char then
+		return false
+	end
+	if char:FindFirstChild("HasBuso") then
+		return true
+	end
+	for _, item in ipairs(char:GetChildren()) do
+		if item:IsA("BasePart") then
+			for _, sub in ipairs(item:GetChildren()) do
+				if sub:IsA("BasePart") or sub:IsA("MeshPart") or sub:IsA("SpecialMesh") or sub:IsA("Decal") then
+					local n = sub.Name:lower()
+					if n:find("buso") or n:find("haki") or n:find("armament") then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function triggerBusoOn(char)
+	if not char or isBusoActive(char) then
+		return
+	end
+	local commF = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("CommF_")
+	if commF and commF:IsA("RemoteFunction") then
+		pcall(function()
+			commF:InvokeServer("Buso")
+		end)
+	end
+end
+
+makePill(busoRow, function() return stateBuso end, function(v)
+	stateBuso = v
+	lastBusoTime = 0
+	if v and lp.Character then
+		triggerBusoOn(lp.Character)
+		lastBusoTime = os.clock()
+	end
 end)
 
 local function findEntity(name)
@@ -476,6 +522,16 @@ trackConn(RunService.Heartbeat:Connect(function(rawDt)
 			waterFloor.Position = Vector3.new(root.Position.X, CFG.WaterY - 0.5, root.Position.Z)
 		else
 			waterFloor.CanCollide = false
+		end
+
+		if stateBuso then
+			local now = os.clock()
+			if now - lastBusoTime >= CFG.BusoCooldown then
+				lastBusoTime = now
+				if not isBusoActive(char) then
+					triggerBusoOn(char)
+				end
+			end
 		end
 
 		local farmingTarget = (stateMob and selMob.name) or (stateBoss and selBoss.name) or nil
