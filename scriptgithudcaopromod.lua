@@ -101,7 +101,7 @@ end
 sortByLevel(NORMAL_MOBS)
 sortByLevel(BOSSES)
 
-local CFG = {Speed = 250, Radius = 5.5, Height = 4.5, Spin = 3.0, FlightY = 65, WaterY = 0, BusoCooldown = 0.8}
+local CFG = {Speed = 175, Radius = 5.5, Height = 4.5, Spin = 3.0, FlightY = 65, WaterY = 0, BusoCooldown = 0.8}
 
 for _, container in ipairs({guiParent, lp:FindFirstChildOfClass("PlayerGui"), CoreGui}) do
 	if typeof(container) == "Instance" then
@@ -178,8 +178,8 @@ circleStroke.Thickness = 1
 circleStroke.Parent = toggleCircle
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(400, 266)
-frame.Position = UDim2.new(0.5, -200, 0.5, -133)
+frame.Size = UDim2.fromOffset(410, 348)
+frame.Position = UDim2.new(0.5, -205, 0.5, -174)
 frame.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
 frame.BorderSizePixel = 0
 frame.Parent = sg
@@ -198,7 +198,7 @@ title.Parent = frame
 
 local stateMob, stateBoss, stateIsland, stateWater, stateBuso = false, false, false, false, false
 local selMob, selBoss, selIsland = NORMAL_MOBS[1], BOSSES[1], ISLANDS[1]
-local targetEntity, openKind, statusText = nil, nil, "READY"
+local targetEntity, openKind, statusText = nil, nil, "SẴN SÀNG"
 
 local waterFloor = Instance.new("Part")
 waterFloor.Name = "CaoProMod_WaterFloor"
@@ -209,8 +209,8 @@ waterFloor.Transparency = 1
 waterFloor.Parent = workspace
 
 local statusLbl = Instance.new("TextLabel")
-statusLbl.Size = UDim2.new(1, -20, 0, 24)
-statusLbl.Position = UDim2.fromOffset(10, 234)
+statusLbl.Size = UDim2.new(1, -20, 0, 26)
+statusLbl.Position = UDim2.fromOffset(10, 314)
 statusLbl.BackgroundColor3 = Color3.fromRGB(28, 35, 48)
 statusLbl.Text = ""
 statusLbl.TextColor3 = Color3.fromRGB(148, 163, 184)
@@ -235,8 +235,8 @@ end
 syncStatus()
 
 local drop = Instance.new("ScrollingFrame")
-drop.Size = UDim2.fromOffset(190, 125)
-drop.Position = UDim2.new(0.36, 0, 0, 64)
+drop.Size = UDim2.fromOffset(195, 130)
+drop.Position = UDim2.new(0.35, 0, 0, 74)
 drop.BackgroundColor3 = Color3.fromRGB(26, 32, 44)
 drop.ScrollBarThickness = 4
 drop.Visible = false
@@ -252,7 +252,7 @@ local mobBtn, bossBtn, islBtn
 local function makePill(parent, getter, setter)
 	local trackBtn = Instance.new("TextButton")
 	trackBtn.Size = UDim2.fromOffset(40, 18)
-	trackBtn.Position = UDim2.new(1, -48, 0.5, -9)
+	trackBtn.Position = UDim2.new(1, -48, 0, 6)
 	trackBtn.BackgroundColor3 = Color3.fromRGB(71, 85, 105)
 	trackBtn.Text = ""
 	trackBtn.Parent = parent
@@ -290,7 +290,7 @@ end
 
 local function populateDropdown(items, yPos, onPick)
 	clearDropdownItems()
-	drop.Position = UDim2.new(0.36, 0, 0, yPos)
+	drop.Position = UDim2.new(0.35, 0, 0, yPos)
 	drop.CanvasSize = UDim2.fromOffset(0, #items * 26)
 	for _, item in ipairs(items) do
 		local b = Instance.new("TextButton")
@@ -317,32 +317,33 @@ local function toggleDropdown(kind)
 	end
 	openKind = kind
 	if kind == "MOB" then
-		populateDropdown(NORMAL_MOBS, 64, function(m)
+		populateDropdown(NORMAL_MOBS, 78, function(m)
 			selMob, targetEntity, mobBtn.Text = m, nil, m.name .. " ▼"
 		end)
 	elseif kind == "BOSS" then
-		populateDropdown(BOSSES, 98, function(b)
+		populateDropdown(BOSSES, 134, function(b)
 			selBoss, targetEntity, bossBtn.Text = b, nil, b.name .. " ▼"
 		end)
 	else
-		populateDropdown(ISLANDS, 132, function(isl)
+		populateDropdown(ISLANDS, 190, function(isl)
 			selIsland, islBtn.Text = isl, isl.name .. " ▼"
 		end)
 	end
 	drop.Visible = true
 end
 
-local function makeRow(y, labelText)
+local function makeRow(y, labelText, viDescText)
 	local r = Instance.new("Frame")
-	r.Size = UDim2.new(1, -20, 0, 30)
+	r.Size = UDim2.new(1, -20, 0, 50)
 	r.Position = UDim2.fromOffset(10, y)
 	r.BackgroundColor3 = Color3.fromRGB(28, 35, 48)
 	r.BorderSizePixel = 0
 	r.Parent = frame
 	corner(r, 6)
+
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(0.35, 0, 1, 0)
-	lbl.Position = UDim2.fromOffset(8, 0)
+	lbl.Size = UDim2.new(0.35, 0, 0, 24)
+	lbl.Position = UDim2.fromOffset(8, 3)
 	lbl.BackgroundTransparency = 1
 	lbl.Text = labelText
 	lbl.TextColor3 = Color3.fromRGB(241, 245, 249)
@@ -350,13 +351,26 @@ local function makeRow(y, labelText)
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.Parent = r
+
+	local subLbl = Instance.new("TextLabel")
+	subLbl.Size = UDim2.new(1, -16, 0, 18)
+	subLbl.Position = UDim2.fromOffset(8, 29)
+	subLbl.BackgroundTransparency = 1
+	subLbl.Text = "Dịch: " .. viDescText
+	subLbl.TextColor3 = Color3.fromRGB(148, 163, 184)
+	subLbl.TextSize = 9.5
+	subLbl.Font = Enum.Font.Gotham
+	subLbl.TextXAlignment = Enum.TextXAlignment.Left
+	subLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	subLbl.Parent = r
+
 	return r
 end
 
 local function addSelectorControls(row, initialText, kind)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(0.37, -4, 0, 22)
-	btn.Position = UDim2.new(0.35, 0, 0.5, -11)
+	btn.Position = UDim2.new(0.35, 0, 0, 4)
 	btn.BackgroundColor3 = Color3.fromRGB(35, 44, 60)
 	btn.Text = initialText .. " ▼"
 	btn.TextColor3 = Color3.fromRGB(241, 245, 249)
@@ -369,7 +383,7 @@ local function addSelectorControls(row, initialText, kind)
 
 	local chk = Instance.new("TextButton")
 	chk.Size = UDim2.fromOffset(20, 20)
-	chk.Position = UDim2.new(0.73, 2, 0.5, -10)
+	chk.Position = UDim2.new(0.73, 2, 0, 5)
 	chk.BackgroundColor3 = Color3.fromRGB(34, 197, 94)
 	chk.Text = "✓"
 	chk.TextColor3 = Color3.fromRGB(18, 22, 30)
@@ -384,17 +398,17 @@ local function addSelectorControls(row, initialText, kind)
 	return btn
 end
 
-local mobRow = makeRow(32, "Farm Mob")
+local mobRow = makeRow(32, "Farm Mob", "Tự động bay tới và đánh quái thường theo cấp độ đã chọn")
 mobBtn = addSelectorControls(mobRow, selMob.name, "MOB")
 
-local bossRow = makeRow(66, "Farm Boss")
+local bossRow = makeRow(88, "Farm Boss", "Tự động tìm, bay tới và săn Boss chỉ định ở Sea 1")
 bossBtn = addSelectorControls(bossRow, selBoss.name, "BOSS")
 
-local islRow = makeRow(100, "Sea 1 Island")
+local islRow = makeRow(144, "Sea 1 Island", "Tự động bay thẳng đến hòn đảo đã chọn ở Sea 1")
 islBtn = addSelectorControls(islRow, selIsland.name, "ISLAND")
 
-local waterRow = makeRow(134, "Walk On Water")
-local busoRow = makeRow(168, "Auto Buso")
+local waterRow = makeRow(200, "Walk On Water", "Đi bộ trên mặt nước bằng sàn vô hình dưới chân")
+local busoRow = makeRow(256, "Auto Buso", "Tự động bật Haki Vũ Trang khi nhân vật chưa kích hoạt")
 local refreshMob, refreshBoss, refreshIsl
 
 refreshMob = makePill(mobRow, function() return stateMob end, function(v)
@@ -406,7 +420,7 @@ refreshMob = makePill(mobRow, function() return stateMob end, function(v)
 		refreshIsl()
 	end
 	targetEntity = nil
-	statusText = v and "MOB_ON" or "IDLE"
+	statusText = v and "ĐANG ĐÁNH QUÁI" or "ĐANG CHỜ"
 end)
 
 refreshBoss = makePill(bossRow, function() return stateBoss end, function(v)
@@ -418,7 +432,7 @@ refreshBoss = makePill(bossRow, function() return stateBoss end, function(v)
 		refreshIsl()
 	end
 	targetEntity = nil
-	statusText = v and "BOSS_ON" or "IDLE"
+	statusText = v and "ĐANG SĂN BOSS" or "ĐANG CHỜ"
 end)
 
 refreshIsl = makePill(islRow, function() return stateIsland end, function(v)
@@ -429,7 +443,7 @@ refreshIsl = makePill(islRow, function() return stateIsland end, function(v)
 		refreshMob()
 		refreshBoss()
 	end
-	statusText = v and "ISLAND_ON" or "IDLE"
+	statusText = v and "ĐANG BAY ĐẾN ĐẢO" or "ĐANG CHỜ"
 end)
 
 makePill(waterRow, function() return stateWater end, function(v)
@@ -544,7 +558,7 @@ trackConn(RunService.Heartbeat:Connect(function(rawDt)
 
 		if stateIsland then
 			local dist = stepFlat(root, selIsland.pos, step)
-			statusText = dist > 6 and string.format("DIST:%.0f", dist) or "ARRIVED"
+			statusText = dist > 6 and string.format("KHOẢNG CÁCH:%.0f", dist) or "ĐÃ TỚI ĐẢO"
 			syncStatus()
 			return
 		end
@@ -561,7 +575,7 @@ trackConn(RunService.Heartbeat:Connect(function(rawDt)
 		if not targetEntity and scanT >= 0.25 then
 			scanT = 0
 			targetEntity = findEntity(farmingTarget)
-			statusText = targetEntity and "LOCKED" or "NO_MOB"
+			statusText = targetEntity and "ĐÃ KHÓA MỤC TIÊU" or "KHÔNG THẤY QUÁI"
 		end
 
 		if targetEntity then
@@ -571,14 +585,14 @@ trackConn(RunService.Heartbeat:Connect(function(rawDt)
 				local xz = Vector3.new(tr.Position.X - root.Position.X, 0, tr.Position.Z - root.Position.Z)
 				if xz.Magnitude > CFG.Radius + 8 then
 					stepFlat(root, tr.Position, step)
-					statusText = "FLYING"
+					statusText = "ĐANG BAY"
 				else
 					angle += CFG.Spin * dt
 					local want = tr.Position + Vector3.new(math.cos(angle) * CFG.Radius, CFG.Height, math.sin(angle) * CFG.Radius)
 					local delta = want - root.Position
 					local pos = (delta.Magnitude > step and delta.Magnitude > 0.01) and (root.Position + delta.Unit * step) or want
 					root.CFrame = CFrame.lookAt(pos, tr.Position)
-					statusText = string.format("HP:%d", math.floor(th.Health))
+					statusText = string.format("MÁU:%d", math.floor(th.Health))
 				end
 			end
 		end
