@@ -3,22 +3,39 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
 
 local lp = Players.LocalPlayer
-local guiParent = lp:WaitForChild("PlayerGui")
+local function getGuiRoot()
+	local ok, result = pcall(function()
+		if gethui then
+			return gethui()
+		end
+		return nil
+	end)
+	if ok and typeof(result) == "Instance" then
+		return result
+	end
+	local playerGui = lp:FindFirstChildOfClass("PlayerGui") or lp:WaitForChild("PlayerGui", 10)
+	if playerGui then
+		return playerGui
+	end
+	return CoreGui
+end
 
-local MOBS = {
-	{lv = 0, name = "Bandit"},
-	{lv = 10, name = "Trainee"},
-	{lv = 10, name = "Pirate"},
+local guiParent = getGuiRoot()
+
+local NORMAL_MOBS = {
+	{lv = 5, name = "Bandit"},
+	{lv = 5, name = "Trainee"},
 	{lv = 14, name = "Monkey"},
-	{lv = 15, name = "Brute"},
 	{lv = 20, name = "Gorilla"},
-	{lv = 30, name = "Pirate Brute"},
+	{lv = 35, name = "Pirate"},
+	{lv = 45, name = "Brute"},
 	{lv = 60, name = "Desert Bandit"},
 	{lv = 75, name = "Desert Officer"},
 	{lv = 90, name = "Snow Bandit"},
-	{lv = 105, name = "Snowman"},
+	{lv = 100, name = "Snowman"},
 	{lv = 120, name = "Chief Petty Officer"},
 	{lv = 150, name = "Sky Bandit"},
 	{lv = 175, name = "Dark Master"},
@@ -35,10 +52,26 @@ local MOBS = {
 	{lv = 525, name = "Royal Squad"},
 	{lv = 550, name = "Royal Soldier"},
 	{lv = 625, name = "Galley Pirate"},
-	{lv = 650, name = "Galley Captain"},
+	{lv = 650, name = "Galley Captain"}
+}
+
+local BOSSES = {
+	{lv = 25, name = "The Gorilla King"},
+	{lv = 55, name = "Bobby"},
+	{lv = 100, name = "The Saw"},
+	{lv = 110, name = "Yeti"},
+	{lv = 120, name = "Mob Leader"},
+	{lv = 130, name = "Vice Admiral"},
+	{lv = 200, name = "Saber Expert"},
+	{lv = 220, name = "Warden"},
+	{lv = 230, name = "Chief Warden"},
+	{lv = 240, name = "Swan"},
+	{lv = 350, name = "Magma Admiral"},
+	{lv = 425, name = "Fishman Lord"},
+	{lv = 500, name = "Wysper"},
+	{lv = 575, name = "Thunder God"},
 	{lv = 675, name = "Cyborg"}
 }
-table.sort(MOBS, function(a, b) return a.lv == b.lv and a.name < b.name or a.lv < b.lv end)
 
 local ISLANDS = {
 	{name = "Starter Island", pos = Vector3.new(1059, 16, 1546)},
@@ -55,15 +88,45 @@ local ISLANDS = {
 	{name = "Fountain City", pos = Vector3.new(5127, 60, 4105)}
 }
 
+local function sortByLevel(list)
+	table.sort(list, function(a, b)
+		if a.lv == b.lv then
+			return a.name < b.name
+		end
+		return a.lv < b.lv
+	end)
+end
+
+sortByLevel(NORMAL_MOBS)
+sortByLevel(BOSSES)
+
 local CFG = {Speed = 250, Radius = 5.5, Height = 4.5, Spin = 3.0, FlightY = 65, WaterY = 0}
-local old = guiParent:FindFirstChild("CaoProMod_Gui")
-if old then old:Destroy() end
+
+for _, container in ipairs({guiParent, lp:FindFirstChildOfClass("PlayerGui"), CoreGui}) do
+	if typeof(container) == "Instance" then
+		local existing = container:FindFirstChild("CaoProMod_Gui")
+		if existing then
+			existing:Destroy()
+		end
+	end
+end
+
+local oldFloor = workspace:FindFirstChild("CaoProMod_WaterFloor")
+if oldFloor then
+	oldFloor:Destroy()
+end
 
 local sg = Instance.new("ScreenGui")
 sg.Name = "CaoProMod_Gui"
 sg.ResetOnSpawn = false
 sg.IgnoreGuiInset = true
 sg.Parent = guiParent
+
+local connections = {}
+local function trackConn(conn)
+	table.insert(connections, conn)
+	return conn
+end
 
 local function corner(obj, r)
 	local c = Instance.new("UICorner")
@@ -73,21 +136,28 @@ end
 
 local function drag(handle, target)
 	local active, startIn, startPos = false, nil, nil
-	handle.InputBegan:Connect(function(i)
+	trackConn(handle.InputBegan:Connect(function(i)
 		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
 			active, startIn, startPos = true, i.Position, target.Position
-			i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then active = false end end)
+			local endedConn
+			endedConn = i.Changed:Connect(function()
+				if i.UserInputState == Enum.UserInputState.End then
+					active = false
+					if endedConn then
+						endedConn:Disconnect()
+					end
+				end
+			end)
 		end
-	end)
-	UserInputService.InputChanged:Connect(function(i)
+	end))
+	trackConn(UserInputService.InputChanged:Connect(function(i)
 		if active and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
 			local d = i.Position - startIn
 			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
 		end
-	end)
+	end))
 end
 
--- Đặt nút tròn 🌐 giống vị trí và kiểu dáng trong ảnh gửi
 local toggleCircle = Instance.new("TextButton")
 toggleCircle.Name = "CaoProMod_GlobeButton"
 toggleCircle.Size = UDim2.fromOffset(40, 40)
@@ -107,8 +177,8 @@ circleStroke.Thickness = 1
 circleStroke.Parent = toggleCircle
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(400, 200)
-frame.Position = UDim2.new(0.5, -200, 0.5, -100)
+frame.Size = UDim2.fromOffset(400, 232)
+frame.Position = UDim2.new(0.5, -200, 0.5, -116)
 frame.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
 frame.BorderSizePixel = 0
 frame.Parent = sg
@@ -125,9 +195,9 @@ title.Font = Enum.Font.GothamBold
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = frame
 
-local stateMob, stateIsland, stateWater = false, false, false
-local selMob, selIsland = MOBS[1], ISLANDS[1]
-local targetMob, openKind, statusText = nil, nil, "READY"
+local stateMob, stateBoss, stateIsland, stateWater = false, false, false, false
+local selMob, selBoss, selIsland = NORMAL_MOBS[1], BOSSES[1], ISLANDS[1]
+local targetEntity, openKind, statusText = nil, nil, "READY"
 
 local waterFloor = Instance.new("Part")
 waterFloor.Name = "CaoProMod_WaterFloor"
@@ -139,18 +209,29 @@ waterFloor.Parent = workspace
 
 local statusLbl = Instance.new("TextLabel")
 statusLbl.Size = UDim2.new(1, -20, 0, 24)
-statusLbl.Position = UDim2.fromOffset(10, 168)
+statusLbl.Position = UDim2.fromOffset(10, 200)
 statusLbl.BackgroundColor3 = Color3.fromRGB(28, 35, 48)
-statusLbl.Text = "Lv.0 Bandit | Starter Island | READY"
+statusLbl.Text = ""
 statusLbl.TextColor3 = Color3.fromRGB(148, 163, 184)
 statusLbl.TextSize = 10
 statusLbl.Font = Enum.Font.Gotham
 statusLbl.Parent = frame
 corner(statusLbl, 6)
 
-local function syncStatus()
-	statusLbl.Text = string.format("Lv.%d %s | %s | %s", selMob.lv, selMob.name, selIsland.name, statusText)
+local function getActiveSelectionLabel()
+	if stateBoss then
+		return string.format("Boss Lv.%d %s", selBoss.lv, selBoss.name)
+	end
+	if openKind == "BOSS" then
+		return string.format("Boss Lv.%d %s", selBoss.lv, selBoss.name)
+	end
+	return string.format("Lv.%d %s", selMob.lv, selMob.name)
 end
+
+local function syncStatus()
+	statusLbl.Text = string.format("%s | %s | %s", getActiveSelectionLabel(), selIsland.name, statusText)
+end
+syncStatus()
 
 local drop = Instance.new("ScrollingFrame")
 drop.Size = UDim2.fromOffset(190, 125)
@@ -165,7 +246,7 @@ local listLay = Instance.new("UIListLayout")
 listLay.Padding = UDim.new(0, 2)
 listLay.Parent = drop
 
-local mobBtn, islBtn
+local mobBtn, bossBtn, islBtn
 
 local function makePill(parent, getter, setter)
 	local trackBtn = Instance.new("TextButton")
@@ -190,56 +271,62 @@ local function makePill(parent, getter, setter)
 		TweenService:Create(trackBtn, TweenInfo.new(0.14), {BackgroundColor3 = on and Color3.fromRGB(56, 189, 248) or Color3.fromRGB(71, 85, 105)}):Play()
 	end
 
-	trackBtn.MouseButton1Click:Connect(function()
+	trackConn(trackBtn.MouseButton1Click:Connect(function()
 		setter(not getter())
 		refresh()
 		syncStatus()
-	end)
+	end))
 	return refresh
 end
 
+local function clearDropdownItems()
+	for _, c in ipairs(drop:GetChildren()) do
+		if c:IsA("TextButton") then
+			c:Destroy()
+		end
+	end
+end
+
+local function populateDropdown(items, yPos, onPick)
+	clearDropdownItems()
+	drop.Position = UDim2.new(0.36, 0, 0, yPos)
+	drop.CanvasSize = UDim2.fromOffset(0, #items * 26)
+	for _, item in ipairs(items) do
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, -6, 0, 24)
+		b.BackgroundColor3 = Color3.fromRGB(28, 35, 48)
+		b.Text = item.lv and string.format("Lv.%d - %s", item.lv, item.name) or item.name
+		b.TextColor3 = Color3.fromRGB(241, 245, 249)
+		b.TextSize = 10
+		b.ZIndex = 21
+		b.Parent = drop
+		corner(b, 5)
+		trackConn(b.MouseButton1Click:Connect(function()
+			onPick(item)
+			openKind, drop.Visible = nil, false
+			syncStatus()
+		end))
+	end
+end
+
 local function toggleDropdown(kind)
-	if openKind == kind then openKind, drop.Visible = nil, false return end
+	if openKind == kind then
+		openKind, drop.Visible = nil, false
+		return
+	end
 	openKind = kind
-	for _, c in ipairs(drop:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
 	if kind == "MOB" then
-		drop.Position = UDim2.new(0.36, 0, 0, 64)
-		drop.CanvasSize = UDim2.fromOffset(0, #MOBS * 26)
-		for _, m in ipairs(MOBS) do
-			local b = Instance.new("TextButton")
-			b.Size = UDim2.new(1, -6, 0, 24)
-			b.BackgroundColor3 = Color3.fromRGB(28, 35, 48)
-			b.Text = string.format("Lv.%d - %s", m.lv, m.name)
-			b.TextColor3 = Color3.fromRGB(241, 245, 249)
-			b.TextSize = 10
-			b.ZIndex = 21
-			b.Parent = drop
-			corner(b, 5)
-			b.MouseButton1Click:Connect(function()
-				selMob, targetMob, mobBtn.Text = m, nil, m.name .. " ▼"
-				openKind, drop.Visible = nil, false
-				syncStatus()
-			end)
-		end
+		populateDropdown(NORMAL_MOBS, 64, function(m)
+			selMob, targetEntity, mobBtn.Text = m, nil, m.name .. " ▼"
+		end)
+	elseif kind == "BOSS" then
+		populateDropdown(BOSSES, 98, function(b)
+			selBoss, targetEntity, bossBtn.Text = b, nil, b.name .. " ▼"
+		end)
 	else
-		drop.Position = UDim2.new(0.36, 0, 0, 98)
-		drop.CanvasSize = UDim2.fromOffset(0, #ISLANDS * 26)
-		for _, isl in ipairs(ISLANDS) do
-			local b = Instance.new("TextButton")
-			b.Size = UDim2.new(1, -6, 0, 24)
-			b.BackgroundColor3 = Color3.fromRGB(28, 35, 48)
-			b.Text = isl.name
-			b.TextColor3 = Color3.fromRGB(241, 245, 249)
-			b.TextSize = 10
-			b.ZIndex = 21
-			b.Parent = drop
-			corner(b, 5)
-			b.MouseButton1Click:Connect(function()
-				selIsland, islBtn.Text = isl, isl.name .. " ▼"
-				openKind, drop.Visible = nil, false
-				syncStatus()
-			end)
-		end
+		populateDropdown(ISLANDS, 132, function(isl)
+			selIsland, islBtn.Text = isl, isl.name .. " ▼"
+		end)
 	end
 	drop.Visible = true
 end
@@ -265,67 +352,81 @@ local function makeRow(y, labelText)
 	return r
 end
 
+local function addSelectorControls(row, initialText, kind)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0.37, -4, 0, 22)
+	btn.Position = UDim2.new(0.35, 0, 0.5, -11)
+	btn.BackgroundColor3 = Color3.fromRGB(35, 44, 60)
+	btn.Text = initialText .. " ▼"
+	btn.TextColor3 = Color3.fromRGB(241, 245, 249)
+	btn.TextSize = 10
+	btn.Parent = row
+	corner(btn, 5)
+	trackConn(btn.MouseButton1Click:Connect(function()
+		toggleDropdown(kind)
+	end))
+
+	local chk = Instance.new("TextButton")
+	chk.Size = UDim2.fromOffset(20, 20)
+	chk.Position = UDim2.new(0.73, 2, 0.5, -10)
+	chk.BackgroundColor3 = Color3.fromRGB(34, 197, 94)
+	chk.Text = "✓"
+	chk.TextColor3 = Color3.fromRGB(18, 22, 30)
+	chk.TextSize = 12
+	chk.Font = Enum.Font.GothamBold
+	chk.Parent = row
+	corner(chk, 5)
+	trackConn(chk.MouseButton1Click:Connect(function()
+		openKind, drop.Visible = nil, false
+	end))
+
+	return btn
+end
+
 local mobRow = makeRow(32, "Farm Mob")
-mobBtn = Instance.new("TextButton")
-mobBtn.Size = UDim2.new(0.37, -4, 0, 22)
-mobBtn.Position = UDim2.new(0.35, 0, 0.5, -11)
-mobBtn.BackgroundColor3 = Color3.fromRGB(35, 44, 60)
-mobBtn.Text = selMob.name .. " ▼"
-mobBtn.TextColor3 = Color3.fromRGB(241, 245, 249)
-mobBtn.TextSize = 10
-mobBtn.Parent = mobRow
-corner(mobBtn, 5)
-mobBtn.MouseButton1Click:Connect(function() toggleDropdown("MOB") end)
+mobBtn = addSelectorControls(mobRow, selMob.name, "MOB")
 
-local mobCheck = Instance.new("TextButton")
-mobCheck.Size = UDim2.fromOffset(20, 20)
-mobCheck.Position = UDim2.new(0.73, 2, 0.5, -10)
-mobCheck.BackgroundColor3 = Color3.fromRGB(34, 197, 94)
-mobCheck.Text = "✓"
-mobCheck.TextColor3 = Color3.fromRGB(18, 22, 30)
-mobCheck.TextSize = 12
-mobCheck.Font = Enum.Font.GothamBold
-mobCheck.Parent = mobRow
-corner(mobCheck, 5)
-mobCheck.MouseButton1Click:Connect(function() openKind, drop.Visible = nil, false end)
+local bossRow = makeRow(66, "Farm Boss")
+bossBtn = addSelectorControls(bossRow, selBoss.name, "BOSS")
 
-local islRow = makeRow(66, "Sea 1 Island")
-islBtn = Instance.new("TextButton")
-islBtn.Size = UDim2.new(0.37, -4, 0, 22)
-islBtn.Position = UDim2.new(0.35, 0, 0.5, -11)
-islBtn.BackgroundColor3 = Color3.fromRGB(35, 44, 60)
-islBtn.Text = selIsland.name .. " ▼"
-islBtn.TextColor3 = Color3.fromRGB(241, 245, 249)
-islBtn.TextSize = 10
-islBtn.Parent = islRow
-corner(islBtn, 5)
-islBtn.MouseButton1Click:Connect(function() toggleDropdown("ISLAND") end)
+local islRow = makeRow(100, "Sea 1 Island")
+islBtn = addSelectorControls(islRow, selIsland.name, "ISLAND")
 
-local islCheck = Instance.new("TextButton")
-islCheck.Size = UDim2.fromOffset(20, 20)
-islCheck.Position = UDim2.new(0.73, 2, 0.5, -10)
-islCheck.BackgroundColor3 = Color3.fromRGB(34, 197, 94)
-islCheck.Text = "✓"
-islCheck.TextColor3 = Color3.fromRGB(18, 22, 30)
-islCheck.TextSize = 12
-islCheck.Font = Enum.Font.GothamBold
-islCheck.Parent = islRow
-corner(islCheck, 5)
-islCheck.MouseButton1Click:Connect(function() openKind, drop.Visible = nil, false end)
-
-local waterRow = makeRow(100, "Walk On Water")
-local refreshMob, refreshIsl
+local waterRow = makeRow(134, "Walk On Water")
+local refreshMob, refreshBoss, refreshIsl
 
 refreshMob = makePill(mobRow, function() return stateMob end, function(v)
 	stateMob = v
-	if v then stateIsland = false refreshIsl() end
-	targetMob = nil
+	if v then
+		stateBoss = false
+		stateIsland = false
+		refreshBoss()
+		refreshIsl()
+	end
+	targetEntity = nil
 	statusText = v and "MOB_ON" or "IDLE"
+end)
+
+refreshBoss = makePill(bossRow, function() return stateBoss end, function(v)
+	stateBoss = v
+	if v then
+		stateMob = false
+		stateIsland = false
+		refreshMob()
+		refreshIsl()
+	end
+	targetEntity = nil
+	statusText = v and "BOSS_ON" or "IDLE"
 end)
 
 refreshIsl = makePill(islRow, function() return stateIsland end, function(v)
 	stateIsland = v
-	if v then stateMob = false refreshMob() end
+	if v then
+		stateMob = false
+		stateBoss = false
+		refreshMob()
+		refreshBoss()
+	end
 	statusText = v and "ISLAND_ON" or "IDLE"
 end)
 
@@ -334,7 +435,7 @@ makePill(waterRow, function() return stateWater end, function(v)
 	waterFloor.CanCollide = v
 end)
 
-local function findMob(name)
+local function findEntity(name)
 	local folder = workspace:FindFirstChild("Enemies")
 	local roots = folder and {folder, workspace} or {workspace}
 	for _, r in ipairs(roots) do
@@ -342,7 +443,9 @@ local function findMob(name)
 			if m:IsA("Model") and m.Name == name then
 				local h = m:FindFirstChildOfClass("Humanoid")
 				local hrp = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
-				if h and hrp and h.Health > 0 then return m, h, hrp end
+				if h and hrp and h.Health > 0 then
+					return m, h, hrp
+				end
 			end
 		end
 	end
@@ -358,13 +461,15 @@ local function stepFlat(root, goalXZ, step)
 end
 
 local angle, scanT = 0, 0
-RunService.Heartbeat:Connect(function(rawDt)
+trackConn(RunService.Heartbeat:Connect(function(rawDt)
 	local dt = math.min(rawDt, 0.05)
 	pcall(function()
 		local char = lp.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not root or not hum or hum.Health <= 0 then return end
+		if not root or not hum or hum.Health <= 0 then
+			return
+		end
 
 		if stateWater then
 			waterFloor.CanCollide = true
@@ -373,7 +478,11 @@ RunService.Heartbeat:Connect(function(rawDt)
 			waterFloor.CanCollide = false
 		end
 
-		if not stateMob and not stateIsland then return end
+		local farmingTarget = (stateMob and selMob.name) or (stateBoss and selBoss.name) or nil
+		if not farmingTarget and not stateIsland then
+			return
+		end
+
 		root.AssemblyLinearVelocity = Vector3.zero
 		local step = CFG.Speed * dt
 
@@ -384,22 +493,24 @@ RunService.Heartbeat:Connect(function(rawDt)
 			return
 		end
 
-		if targetMob then
-			local th = targetMob:FindFirstChildOfClass("Humanoid")
-			local tr = targetMob:FindFirstChild("HumanoidRootPart") or targetMob.PrimaryPart
-			if not targetMob.Parent or not th or not tr or th.Health <= 0 then targetMob = nil end
+		if targetEntity then
+			local th = targetEntity:FindFirstChildOfClass("Humanoid")
+			local tr = targetEntity:FindFirstChild("HumanoidRootPart") or targetEntity.PrimaryPart
+			if targetEntity.Name ~= farmingTarget or not targetEntity.Parent or not th or not tr or th.Health <= 0 then
+				targetEntity = nil
+			end
 		end
 
 		scanT += dt
-		if not targetMob and scanT >= 0.25 then
+		if not targetEntity and scanT >= 0.25 then
 			scanT = 0
-			targetMob = findMob(selMob.name)
-			statusText = targetMob and "LOCKED" or "NO_MOB"
+			targetEntity = findEntity(farmingTarget)
+			statusText = targetEntity and "LOCKED" or "NO_MOB"
 		end
 
-		if targetMob then
-			local th = targetMob:FindFirstChildOfClass("Humanoid")
-			local tr = targetMob:FindFirstChild("HumanoidRootPart") or targetMob.PrimaryPart
+		if targetEntity then
+			local th = targetEntity:FindFirstChildOfClass("Humanoid")
+			local tr = targetEntity:FindFirstChild("HumanoidRootPart") or targetEntity.PrimaryPart
 			if th and th.Health > 0 and tr then
 				local xz = Vector3.new(tr.Position.X - root.Position.X, 0, tr.Position.Z - root.Position.Z)
 				if xz.Magnitude > CFG.Radius + 8 then
@@ -417,15 +528,27 @@ RunService.Heartbeat:Connect(function(rawDt)
 		end
 		syncStatus()
 	end)
-end)
+end))
 
 local openMenu = true
-toggleCircle.MouseButton1Click:Connect(function()
+trackConn(toggleCircle.MouseButton1Click:Connect(function()
 	openMenu = not openMenu
 	frame.Visible = openMenu
-	if not openMenu then openKind, drop.Visible = nil, false end
-end)
+	if not openMenu then
+		openKind, drop.Visible = nil, false
+	end
+end))
 
 drag(toggleCircle, toggleCircle)
 drag(title, frame)
-sg.Destroying:Connect(function() waterFloor:Destroy() end)
+
+trackConn(sg.Destroying:Connect(function()
+	for _, conn in ipairs(connections) do
+		if conn and conn.Connected then
+			conn:Disconnect()
+		end
+	end
+	if waterFloor and waterFloor.Parent then
+		waterFloor:Destroy()
+	end
+end))
