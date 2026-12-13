@@ -101,7 +101,7 @@ end
 sortByLevel(NORMAL_MOBS)
 sortByLevel(BOSSES)
 
-local CFG = {Speed = 190, Radius = 5.5, Height = 4.5, Spin = 3.0, FlightY = 65, WaterY = 0, BusoCooldown = 0.8}
+local CFG = {Speed = 175, Radius = 5.5, Height = 4.5, Spin = 3.0, FlightY = 65, WaterY = 0, BusoCooldown = 0.8}
 
 for _, container in ipairs({guiParent, lp:FindFirstChildOfClass("PlayerGui"), CoreGui}) do
 	if typeof(container) == "Instance" then
@@ -207,37 +207,6 @@ waterFloor.Anchored = true
 waterFloor.CanCollide = false
 waterFloor.Transparency = 1
 waterFloor.Parent = workspace
-
--- Quản lý trạng thái va chạm của nhân vật để bay xuyên tường an toàn và khôi phục khi tắt.
-local savedCollide = {}
-local noclipApplied = false
-
-local function setCharacterNoclip(char, enabled)
-	if enabled then
-		if not char then
-			return
-		end
-		noclipApplied = true
-		for _, part in ipairs(char:GetDescendants()) do
-			if part:IsA("BasePart") then
-				if savedCollide[part] == nil then
-					savedCollide[part] = part.CanCollide
-				end
-				if part.CanCollide then
-					part.CanCollide = false
-				end
-			end
-		end
-	elseif noclipApplied then
-		noclipApplied = false
-		for part, origCollide in pairs(savedCollide) do
-			if typeof(part) == "Instance" and part.Parent and part:IsA("BasePart") then
-				part.CanCollide = origCollide
-			end
-		end
-		table.clear(savedCollide)
-	end
-end
 
 local statusLbl = Instance.new("TextLabel")
 statusLbl.Size = UDim2.new(1, -20, 0, 26)
@@ -429,13 +398,13 @@ local function addSelectorControls(row, initialText, kind)
 	return btn
 end
 
-local mobRow = makeRow(32, "Farm Mob", "Tự động bay xuyên tường tới và đánh quái thường theo cấp độ đã chọn")
+local mobRow = makeRow(32, "Farm Mob", "Tự động bay tới và đánh quái thường theo cấp độ đã chọn")
 mobBtn = addSelectorControls(mobRow, selMob.name, "MOB")
 
-local bossRow = makeRow(88, "Farm Boss", "Tự động tìm, bay xuyên tường tới và săn Boss chỉ định ở Sea 1")
+local bossRow = makeRow(88, "Farm Boss", "Tự động tìm, bay tới và săn Boss chỉ định ở Sea 1")
 bossBtn = addSelectorControls(bossRow, selBoss.name, "BOSS")
 
-local islRow = makeRow(144, "Sea 1 Island", "Tự động bay xuyên tường thẳng đến hòn đảo đã chọn ở Sea 1")
+local islRow = makeRow(144, "Sea 1 Island", "Tự động bay thẳng đến hòn đảo đã chọn ở Sea 1")
 islBtn = addSelectorControls(islRow, selIsland.name, "ISLAND")
 
 local waterRow = makeRow(200, "Walk On Water", "Đi bộ trên mặt nước bằng sàn vô hình dưới chân")
@@ -451,9 +420,6 @@ refreshMob = makePill(mobRow, function() return stateMob end, function(v)
 		refreshIsl()
 	end
 	targetEntity = nil
-	if not stateMob and not stateBoss and not stateIsland then
-		setCharacterNoclip(lp.Character, false)
-	end
 	statusText = v and "ĐANG ĐÁNH QUÁI" or "ĐANG CHỜ"
 end)
 
@@ -466,9 +432,6 @@ refreshBoss = makePill(bossRow, function() return stateBoss end, function(v)
 		refreshIsl()
 	end
 	targetEntity = nil
-	if not stateMob and not stateBoss and not stateIsland then
-		setCharacterNoclip(lp.Character, false)
-	end
 	statusText = v and "ĐANG SĂN BOSS" or "ĐANG CHỜ"
 end)
 
@@ -479,9 +442,6 @@ refreshIsl = makePill(islRow, function() return stateIsland end, function(v)
 		stateBoss = false
 		refreshMob()
 		refreshBoss()
-	end
-	if not stateMob and not stateBoss and not stateIsland then
-		setCharacterNoclip(lp.Character, false)
 	end
 	statusText = v and "ĐANG BAY ĐẾN ĐẢO" or "ĐANG CHỜ"
 end)
@@ -535,11 +495,6 @@ makePill(busoRow, function() return stateBuso end, function(v)
 	end
 end)
 
-trackConn(lp.CharacterAdded:Connect(function()
-	noclipApplied = false
-	table.clear(savedCollide)
-end))
-
 local function findEntity(name)
 	local folder = workspace:FindFirstChild("Enemies")
 	local roots = folder and {folder, workspace} or {workspace}
@@ -573,7 +528,6 @@ trackConn(RunService.Heartbeat:Connect(function(rawDt)
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if not root or not hum or hum.Health <= 0 then
-			setCharacterNoclip(nil, false)
 			return
 		end
 
@@ -596,11 +550,9 @@ trackConn(RunService.Heartbeat:Connect(function(rawDt)
 
 		local farmingTarget = (stateMob and selMob.name) or (stateBoss and selBoss.name) or nil
 		if not farmingTarget and not stateIsland then
-			setCharacterNoclip(char, false)
 			return
 		end
 
-		setCharacterNoclip(char, true)
 		root.AssemblyLinearVelocity = Vector3.zero
 		local step = CFG.Speed * dt
 
@@ -661,11 +613,13 @@ drag(toggleCircle, toggleCircle)
 drag(title, frame)
 
 trackConn(sg.Destroying:Connect(function()
-	setCharacterNoclip(nil, false)
 	for _, conn in ipairs(connections) do
 		if conn and conn.Connected then
 			conn:Disconnect()
 		end
 	end
 	if waterFloor and waterFloor.Parent then
-		waterFloor:Dest
+		waterFloor:Destroy()
+	end
+end))
+
